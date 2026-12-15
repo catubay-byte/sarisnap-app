@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "StoreProfile": {
+      "title": "StoreProfile",
+      "description": "Sari-sari store owner profile, digital wallet accounts, and tiered monthly subscription state (Free ₱0, Basic ₱49, Standard ₱79, Premium ₱129).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "gcashNumber": { "type": "string", "maxLength": 20 },
+        "mayaNumber": { "type": "string", "maxLength": 20 },
+        "barangay": { "type": "string", "maxLength": 100 },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "trial", "active", "expired"] },
+        "subscriptionPlan": { "type": "string", "enum": ["Free", "Basic", "Standard", "Premium"] },
+        "monthlyFee": { "type": "number" },
+        "subscriptionPaymentMethod": { "type": "string", "enum": ["gcash", "maya", "play_store", "none"] },
+        "nextBillingDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storeName",
+        "ownerName",
+        "gcashNumber",
+        "mayaNumber",
+        "barangay",
+        "subscriptionStatus",
+        "subscriptionPlan",
+        "monthlyFee",
+        "subscriptionPaymentMethod",
+        "nextBillingDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Sari-sari store inventory item with unit price, wholesale cost, and stock threshold.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["Inumin", "De-lata", "Noodles at Kape", "Chichirya", "Pansarili", "Iba pa"] },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "unit",
+        "price",
+        "cost",
+        "stock",
+        "minStock",
+        "sku",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SukiCustomer": {
+      "title": "SukiCustomer",
+      "description": "Neighborhood suki customer record for digital utang notebook.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "addressNote": { "type": "string", "maxLength": 120 },
+        "totalUtang": { "type": "number" },
+        "creditLimit": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "addressNote",
+        "totalUtang",
+        "creditLimit",
+        "dueDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UtangEntry": {
+      "title": "UtangEntry",
+      "description": "Individual credit (utang) or payment (bayad) ledger entry for a suki customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sukiId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sukiName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entryType": { "type": "string", "enum": ["utang", "bayad"] },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "gcash", "maya", "none"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "sukiId",
+        "sukiName",
+        "entryType",
+        "amount",
+        "paymentMethod",
+        "note",
+        "createdAt"
+      ]
+    },
+    "StoreTransaction": {
+      "title": "StoreTransaction",
+      "description": "POS sale, GCash/Maya QR payment, E-Load, or Bills Payment record with commission.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "txType": { "type": "string", "enum": ["pos_sale", "eload", "bill_pay", "qr_cashin", "utang_bayad"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "paymentMethod": { "type": "string", "enum": ["cash", "gcash", "maya", "utang"] },
+        "totalAmount": { "type": "number" },
+        "commissionEarned": { "type": "number" },
+        "referenceNo": { "type": "string", "maxLength": 60 },
+        "customerName": { "type": "string", "maxLength": 80 },
+        "itemCount": { "type": "number" },
+        "itemsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "txType",
+        "title",
+        "paymentMethod",
+        "totalAmount",
+        "commissionEarned",
+        "referenceNo",
+        "customerName",
+        "itemCount",
+        "itemsSummary",
+        "createdAt"
+      ]
+    },
+    "StoreExpense": {
+      "title": "StoreExpense",
+      "description": "Daily sari-sari store expense entry (Basic, Standard, and Premium plans).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Kuryente at Tubig", "Renta", "Pamasahe", "Paninda", "Iba pa"] },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "gcash", "maya"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "amount",
+        "paymentMethod",
+        "note",
+        "createdAt"
+      ]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Store staff or cashier profile for Premium multi-staff accounts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["Kahera", "Bantay", "Tagapamahala"] },
+        "pinCode": { "type": "string", "minLength": 4, "maxLength": 6 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "role",
+        "pinCode",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RestockOrder": {
+      "title": "RestockOrder",
+      "description": "Wholesale restocking order from local bodega or distributor.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "itemsSummary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "totalCost": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod", "gcash"] },
+        "status": { "type": "string", "enum": ["Naka-order", "Papunta na", "Natanggap na"] },
+        "deliveryWindow": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "restockCodes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "supplierName",
+        "itemsSummary",
+        "totalCost",
+        "itemCount",
+        "paymentMethod",
+        "status",
+        "deliveryWindow",
+        "restockCodes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Subscription payment receipt supporting 1, 3, 6, or 12 months for Basic (₱49/mo), Standard (₱79/mo), or Premium (₱129/mo).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planName": { "type": "string", "enum": ["Basic", "Standard", "Premium"] },
+        "durationMonths": { "type": "number", "enum": [1, 3, 6, 12] },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["gcash", "maya", "play_store"] },
+        "referenceNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "periodLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "planName",
+        "durationMonths",
+        "amount",
+        "method",
+        "referenceNo",
+        "periodLabel",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/StoreProfile" },
+      "description": "Store profile and tiered monthly subscription metadata keyed by owner UID."
+    },
+    "/stores/{storeId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory items belonging to a sari-sari store."
+    },
+    "/stores/{storeId}/suki/{sukiId}": {
+      "schema": { "$ref": "#/entities/SukiCustomer" },
+      "description": "Suki customer profiles and running utang balances."
+    },
+    "/stores/{storeId}/utangEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/UtangEntry" },
+      "description": "Immutable utang and bayad ledger entries linked to suki customers."
+    },
+    "/stores/{storeId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/StoreTransaction" },
+      "description": "Immutable POS, GCash/Maya QR, E-Load, and Bills Payment ledger."
+    },
+    "/stores/{storeId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/StoreExpense" },
+      "description": "Daily store expenses recorded by the owner."
+    },
+    "/stores/{storeId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "Staff accounts for Premium multi-staff stores."
+    },
+    "/stores/{storeId}/restockOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/RestockOrder" },
+      "description": "Wholesale restocking orders with terminal delivery state locking."
+    },
+    "/stores/{storeId}/subscriptionPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "Immutable monthly subscription receipts for ₱49, ₱79, or ₱129 plans."
+    }
+  }
+}

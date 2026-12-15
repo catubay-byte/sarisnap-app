@@ -1,0 +1,6 @@
+{
+  "name": "SukiPay",
+  "description": "Tagalog sari-sari store POS, imbentaryo, listahan ng utang, GCash at Maya QR, e-load, at bodega restock app na gumagana kahit offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
