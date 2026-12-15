@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import {
+  FacebookAuthProvider,
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
@@ -93,9 +94,15 @@ async function testConnection() {
 void testConnection();
 
 const googleProvider = new GoogleAuthProvider();
+const facebookProvider = new FacebookAuthProvider();
+facebookProvider.addScope('email');
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithFacebook() {
+  return signInWithPopup(auth, facebookProvider);
 }
 
 export async function signOutUser() {

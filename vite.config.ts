@@ -14,7 +14,6 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
-          'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -25,14 +24,16 @@ export default defineConfig(() => {
           name: 'SariSnap — POS at Utang ng Tindahan',
           short_name: 'SariSnap',
           description:
-            'Tagalog sari-sari store POS, imbentaryo, utang notebook, GCash/Maya QR, e-load, at bodega restock app na gumagana offline.',
+            'Tagalog POS, imbentaryo, BIR sales reports, at utang tracker para sa sari-sari store, mini grocery, restaurant, pharmacy, RTW, ukay-ukay, flower shop, cellphone accessories, dried fish, prutas/gulay, at baratilyo.',
           theme_color: '#059669',
           background_color: '#f8fafc',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
           lang: 'tl',
+          prefer_related_applications: false,
           categories: ['business', 'finance', 'shopping'],
           icons: [
             {
@@ -54,9 +55,22 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'POS Counter',
+              short_name: 'Benta',
+              url: '/',
+            },
+            {
+              name: 'Patakaran sa Privacy',
+              short_name: 'Privacy',
+              url: '/privacy.html',
+            },
+          ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          navigateFallbackDenylist: [/^\/\.well-known\//, /^\/privacy\.html$/],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

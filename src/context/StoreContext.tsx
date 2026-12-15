@@ -33,11 +33,15 @@ import {
   db,
   handleFirestoreError,
   OperationType,
+  signInWithFacebook,
   signInWithGoogle,
   signOutUser,
 } from '../lib/firebase';
+import { BUSINESS_SAMPLE_CATALOGS } from '../data/businessPresets';
 import {
   BillingCycleMonths,
+  BirTaxRegime,
+  BusinessType,
   CartItem,
   ExpenseCategory,
   PaymentMethod,
@@ -173,8 +177,15 @@ interface StoreContextValue {
   openSubscriptionModalSignal: number;
   requestOpenSubscriptionModal: () => void;
   connectGoogleCloud: () => Promise<void>;
+  connectFacebookCloud: () => Promise<void>;
   disconnectGoogleCloud: () => Promise<void>;
-  updateStoreProfile: (updates: Pick<StoreProfile, 'storeName' | 'ownerName' | 'gcashNumber' | 'mayaNumber' | 'barangay'>) => Promise<void>;
+  updateStoreProfile: (
+    updates: Pick<
+      StoreProfile,
+      'storeName' | 'ownerName' | 'businessType' | 'tin' | 'birTaxRegime' | 'gcashNumber' | 'mayaNumber' | 'barangay'
+    >
+  ) => Promise<void>;
+  loadBusinessPresets: (businessType: BusinessType) => Promise<number>;
   addOrUpdateProduct: (input: {
     id?: string;
     name: string;
@@ -186,6 +197,19 @@ interface StoreContextValue {
     minStock: number;
     sku: string;
   }) => Promise<boolean>;
+  bulkUpdateProducts: (
+    updates: Array<{
+      id: string;
+      name: string;
+      category: ProductCategory;
+      unit: string;
+      price: number;
+      cost: number;
+      stock: number;
+      minStock: number;
+      sku: string;
+    }>
+  ) => Promise<void>;
   adjustProductStock: (productId: string, delta: number) => Promise<void>;
   removeProduct: (productId: string) => Promise<void>;
   completePosCheckout: (params: {
@@ -193,6 +217,8 @@ interface StoreContextValue {
     paymentMethod: PaymentMethod;
     referenceNo: string;
     sukiId?: string;
+    expectedPayDate?: string;
+    signatureDataUrl?: string;
   }) => Promise<StoreTransaction>;
   recordDigitalService: (params: {
     txType: 'eload' | 'bill_pay' | 'qr_cashin';
@@ -228,6 +254,8 @@ interface StoreContextValue {
     amount: number;
     paymentMethod: 'cash' | 'gcash' | 'maya' | 'none';
     note: string;
+    expectedPayDate?: string;
+    signatureDataUrl?: string;
   }) => Promise<void>;
   placeRestockOrder: (params: {
     supplierName: string;
@@ -333,6 +361,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ownerId: currentUser.uid,
             storeName: (p.storeName || 'Tindahan ni Suki').slice(0, 80),
             ownerName: (currentUser.displayName || p.ownerName || 'May-ari ng Tindahan').slice(0, 80),
+            businessType: (p.businessType || 'Sari-Sari Store').slice(0, 50),
+            tin: (p.tin || '').slice(0, 30),
+            birTaxRegime: p.birTaxRegime || 'Non-VAT (3% Percentage Tax)',
             gcashNumber: (p.gcashNumber || '').slice(0, 20),
             mayaNumber: (p.mayaNumber || '').slice(0, 20),
             barangay: (p.barangay || 'Pilipinas').slice(0, 100),
@@ -400,6 +431,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ownerId: String(d.ownerId || uid),
             storeName: String(d.storeName || 'Tindahan'),
             ownerName: String(d.ownerName || 'May-ari'),
+            businessType: (d.businessType as BusinessType) || 'Sari-Sari Store',
+            tin: String(d.tin || ''),
+            birTaxRegime: (d.birTaxRegime as BirTaxRegime) || 'Non-VAT (3% Percentage Tax)',
             gcashNumber: String(d.gcashNumber || ''),
             mayaNumber: String(d.mayaNumber || ''),
             barangay: String(d.barangay || ''),
@@ -488,6 +522,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 amount: Number(v.amount),
                 paymentMethod: v.paymentMethod as UtangEntry['paymentMethod'],
                 note: String(v.note || ''),
+                expectedPayDate: String(v.expectedPayDate || ''),
+                signatureDataUrl: String(v.signatureDataUrl || ''),
                 createdAtMs: toMs(v.createdAt),
               };
             })
@@ -645,20 +681,70 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [authReady, uid]);
 
   const connectGoogleCloud = useCallback(async () => {
-    const result = await signInWithGoogle();
-    if (result.user) {
-      await ensureCloudStoreExists(result.user, {
-        profile,
-        products,
-        suki,
-        utangEntries,
-        transactions,
-        expenses,
-        staff,
-        restockOrders,
-        subscriptionPayments,
-      });
-      showToast('Nakakonekta na sa Google Cloud Backup!');
+    try {
+      const result = await signInWithGoogle();
+      if (result.user) {
+        await ensureCloudStoreExists(result.user, {
+          profile,
+          products,
+          suki,
+          utangEntries,
+          transactions,
+          expenses,
+          staff,
+          restockOrders,
+          subscriptionPayments,
+        });
+        showToast('Nakakonekta na sa Google Cloud Backup!');
+      }
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      showToast('Hindi natuloy ang Google sign-in. Pakisubukan muli.');
+    }
+  }, [
+    ensureCloudStoreExists,
+    expenses,
+    products,
+    profile,
+    restockOrders,
+    showToast,
+    staff,
+    subscriptionPayments,
+    suki,
+    transactions,
+    utangEntries,
+  ]);
+
+  const connectFacebookCloud = useCallback(async () => {
+    try {
+      const result = await signInWithFacebook();
+      if (result.user) {
+        await ensureCloudStoreExists(result.user, {
+          profile,
+          products,
+          suki,
+          utangEntries,
+          transactions,
+          expenses,
+          staff,
+          restockOrders,
+          subscriptionPayments,
+        });
+        showToast('Nakakonekta na gamit ang Facebook Account!');
+      }
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      if (code === 'auth/account-exists-with-different-credential') {
+        showToast('May account na gamit ang email na ito sa Google. Mag-sign in gamit ang Google.');
+        return;
+      }
+      if (code === 'auth/operation-not-allowed') {
+        showToast('Kailangan munang i-enable ang Facebook Login sa Firebase Authentication console.');
+        return;
+      }
+      showToast('Hindi natuloy ang Facebook sign-in. Pakisubukan muli.');
     }
   }, [
     ensureCloudStoreExists,
@@ -682,11 +768,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const updateStoreProfile = useCallback(
     async (
-      updates: Pick<StoreProfile, 'storeName' | 'ownerName' | 'gcashNumber' | 'mayaNumber' | 'barangay'>
+      updates: Pick<
+        StoreProfile,
+        'storeName' | 'ownerName' | 'businessType' | 'tin' | 'birTaxRegime' | 'gcashNumber' | 'mayaNumber' | 'barangay'
+      >
     ) => {
       const clean = {
         storeName: updates.storeName.trim().slice(0, 80) || 'Tindahan',
         ownerName: updates.ownerName.trim().slice(0, 80) || 'May-ari',
+        businessType: (updates.businessType || 'Sari-Sari Store') as BusinessType,
+        tin: (updates.tin || '').trim().slice(0, 30),
+        birTaxRegime: (updates.birTaxRegime || 'Non-VAT (3% Percentage Tax)') as BirTaxRegime,
         gcashNumber: updates.gcashNumber.trim().slice(0, 20),
         mayaNumber: updates.mayaNumber.trim().slice(0, 20),
         barangay: updates.barangay.trim().slice(0, 100),
@@ -704,9 +796,77 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           handleFirestoreError(error, OperationType.UPDATE, path);
         }
       }
-      showToast('Na-save ang detalye ng tindahan.');
+      showToast('Na-save ang detalye ng negosyo at BIR info.');
     },
     [showToast, uid]
+  );
+
+  const loadBusinessPresets = useCallback(
+    async (businessType: BusinessType): Promise<number> => {
+      const presets = BUSINESS_SAMPLE_CATALOGS[businessType] || [];
+      const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
+      const candidates = presets.filter(
+        (item) => !existingNames.has(item.name.trim().toLowerCase())
+      );
+
+      const remainingSlots = Math.max(0, capabilities.maxProducts - products.length);
+      const toAdd = candidates.slice(0, remainingSlots);
+      if (toAdd.length === 0) {
+        showToast(
+          remainingSlots === 0
+            ? `Puno na ang ${capabilities.maxProducts} paninda sa Free plan. Mag-upgrade para magdagdag pa!`
+            : `Nasa listahan na ang mga halimbawang paninda ng ${businessType}.`
+        );
+        return 0;
+      }
+
+      const nowMs = Date.now();
+      const newProducts: Product[] = toAdd.map((item) => ({
+        id: makeId('prod'),
+        ownerId: uid || profile.ownerId,
+        name: item.name.slice(0, 80),
+        category: item.category,
+        unit: item.unit.slice(0, 20),
+        price: item.price,
+        cost: item.cost,
+        stock: item.stock,
+        minStock: item.minStock,
+        sku: item.sku.slice(0, 40),
+        createdAtMs: nowMs,
+        updatedAtMs: nowMs,
+      }));
+
+      setProducts((prev) => [...newProducts, ...prev]);
+
+      if (uid) {
+        const path = `stores/${uid}/products`;
+        try {
+          const batch = writeBatch(db);
+          newProducts.forEach((prod) => {
+            batch.set(doc(db, 'stores', uid, 'products', prod.id), {
+              ownerId: uid,
+              name: prod.name,
+              category: prod.category,
+              unit: prod.unit,
+              price: prod.price,
+              cost: prod.cost,
+              stock: prod.stock,
+              minStock: prod.minStock,
+              sku: prod.sku,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, path);
+        }
+      }
+
+      showToast(`Naidagdag ang ${newProducts.length} halimbawang paninda para sa ${businessType}!`);
+      return newProducts.length;
+    },
+    [capabilities.maxProducts, products, profile.ownerId, showToast, uid]
   );
 
   const addOrUpdateProduct = useCallback(
@@ -803,6 +963,75 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [capabilities.maxProducts, products.length, profile.ownerId, showToast, uid]
   );
 
+  const bulkUpdateProducts = useCallback(
+    async (
+      updates: Array<{
+        id: string;
+        name: string;
+        category: ProductCategory;
+        unit: string;
+        price: number;
+        cost: number;
+        stock: number;
+        minStock: number;
+        sku: string;
+      }>
+    ) => {
+      if (updates.length === 0) return;
+      const nowMs = Date.now();
+      const sanitized = updates.map((u) => ({
+        id: u.id,
+        name: u.name.trim().slice(0, 80) || 'Paninda',
+        category: u.category,
+        unit: u.unit.trim().slice(0, 20) || 'piraso',
+        price: Math.max(0, Math.min(100000, Number(u.price) || 0)),
+        cost: Math.max(0, Math.min(100000, Number(u.cost) || 0)),
+        stock: Math.max(0, Math.min(100000, Math.round(Number(u.stock) || 0))),
+        minStock: Math.max(0, Math.min(10000, Math.round(Number(u.minStock) || 0))),
+        sku: u.sku.trim().slice(0, 40),
+      }));
+
+      const mapById = new Map(sanitized.map((item) => [item.id, item]));
+      setProducts((prev) =>
+        prev.map((p) => {
+          const patch = mapById.get(p.id);
+          if (!patch) return p;
+          return {
+            ...p,
+            ...patch,
+            updatedAtMs: nowMs,
+          };
+        })
+      );
+
+      if (uid) {
+        const path = `stores/${uid}/products`;
+        try {
+          const batch = writeBatch(db);
+          sanitized.forEach((item) => {
+            batch.update(doc(db, 'stores', uid, 'products', item.id), {
+              name: item.name,
+              category: item.category,
+              unit: item.unit,
+              price: item.price,
+              cost: item.cost,
+              stock: item.stock,
+              minStock: item.minStock,
+              sku: item.sku,
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
+      }
+
+      showToast(`Na-update ang ${sanitized.length} paninda sa listahan!`);
+    },
+    [showToast, uid]
+  );
+
   const adjustProductStock = useCallback(
     async (productId: string, delta: number) => {
       const target = products.find((p) => p.id === productId);
@@ -849,11 +1078,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       paymentMethod,
       referenceNo,
       sukiId,
+      expectedPayDate,
+      signatureDataUrl,
     }: {
       cart: CartItem[];
       paymentMethod: PaymentMethod;
       referenceNo: string;
       sukiId?: string;
+      expectedPayDate?: string;
+      signatureDataUrl?: string;
     }): Promise<StoreTransaction> => {
       const nowMs = Date.now();
       const totalAmount = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
@@ -901,6 +1134,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       let newUtangEntry: UtangEntry | null = null;
       let nextSukiBalance = 0;
+      const safeExpectedPayDate = (expectedPayDate || selectedSuki?.dueDate || '')
+        .trim()
+        .slice(0, 30);
+      const safeSignature = (signatureDataUrl || '').slice(0, 35000);
       if (paymentMethod === 'utang' && selectedSuki) {
         nextSukiBalance = Math.min(500000, selectedSuki.totalUtang + totalAmount);
         newUtangEntry = {
@@ -912,11 +1149,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           amount: totalAmount,
           paymentMethod: 'none',
           note: summary.slice(0, 200) || 'Utang sa tindahan',
+          expectedPayDate: safeExpectedPayDate,
+          signatureDataUrl: safeSignature,
           createdAtMs: nowMs,
         };
         setSuki((prev) =>
           prev.map((s) =>
-            s.id === selectedSuki.id ? { ...s, totalUtang: nextSukiBalance, updatedAtMs: nowMs } : s
+            s.id === selectedSuki.id
+              ? {
+                  ...s,
+                  totalUtang: nextSukiBalance,
+                  dueDate: safeExpectedPayDate || s.dueDate,
+                  updatedAtMs: nowMs,
+                }
+              : s
           )
         );
         setUtangEntries((prev) => [newUtangEntry!, ...prev]);
@@ -951,6 +1197,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (newUtangEntry && selectedSuki) {
             batch.update(doc(db, 'stores', uid, 'suki', selectedSuki.id), {
               totalUtang: nextSukiBalance,
+              dueDate: safeExpectedPayDate || selectedSuki.dueDate,
               updatedAt: serverTimestamp(),
             });
             batch.set(doc(db, 'stores', uid, 'utangEntries', newUtangEntry.id), {
@@ -961,6 +1208,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               amount: newUtangEntry.amount,
               paymentMethod: 'none',
               note: newUtangEntry.note,
+              expectedPayDate: safeExpectedPayDate,
+              signatureDataUrl: safeSignature,
               createdAt: serverTimestamp(),
             });
           }
@@ -1229,12 +1478,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       amount,
       paymentMethod,
       note,
+      expectedPayDate,
+      signatureDataUrl,
     }: {
       sukiId: string;
       entryType: 'utang' | 'bayad';
       amount: number;
       paymentMethod: 'cash' | 'gcash' | 'maya' | 'none';
       note: string;
+      expectedPayDate?: string;
+      signatureDataUrl?: string;
     }) => {
       const target = suki.find((s) => s.id === sukiId);
       if (!target || amount <= 0) return;
@@ -1246,6 +1499,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ? Math.min(500000, target.totalUtang + safeAmount)
           : Math.max(0, target.totalUtang - safeAmount);
 
+      const safeExpectedPayDate =
+        entryType === 'utang'
+          ? (expectedPayDate || target.dueDate || '').trim().slice(0, 30)
+          : '';
+      const safeSignature =
+        entryType === 'utang' ? (signatureDataUrl || '').slice(0, 35000) : '';
+
       const entryId = makeId('utang');
       const newEntry: UtangEntry = {
         id: entryId,
@@ -1256,11 +1516,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         amount: safeAmount,
         paymentMethod,
         note: (note.trim() || (entryType === 'utang' ? 'Dagdag utang' : 'Bayad ng utang')).slice(0, 200),
+        expectedPayDate: safeExpectedPayDate,
+        signatureDataUrl: safeSignature,
         createdAtMs: nowMs,
       };
 
       setSuki((prev) =>
-        prev.map((s) => (s.id === sukiId ? { ...s, totalUtang: nextBalance, updatedAtMs: nowMs } : s))
+        prev.map((s) =>
+          s.id === sukiId
+            ? {
+                ...s,
+                totalUtang: nextBalance,
+                dueDate: nextBalance === 0 ? '' : safeExpectedPayDate || s.dueDate,
+                updatedAtMs: nowMs,
+              }
+            : s
+        )
       );
       setUtangEntries((prev) => [newEntry, ...prev]);
 
@@ -1290,7 +1561,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const batch = writeBatch(db);
           batch.update(doc(db, 'stores', uid, 'suki', sukiId), {
             totalUtang: nextBalance,
-            dueDate: nextBalance === 0 ? '' : target.dueDate,
+            dueDate: nextBalance === 0 ? '' : safeExpectedPayDate || target.dueDate,
             updatedAt: serverTimestamp(),
           });
           batch.set(doc(db, 'stores', uid, 'utangEntries', entryId), {
@@ -1301,6 +1572,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             amount: safeAmount,
             paymentMethod,
             note: newEntry.note,
+            expectedPayDate: safeExpectedPayDate,
+            signatureDataUrl: safeSignature,
             createdAt: serverTimestamp(),
           });
           if (bayadTx) {
@@ -1580,9 +1853,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       openSubscriptionModalSignal,
       requestOpenSubscriptionModal,
       connectGoogleCloud,
+      connectFacebookCloud,
       disconnectGoogleCloud,
       updateStoreProfile,
+      loadBusinessPresets,
       addOrUpdateProduct,
+      bulkUpdateProducts,
       adjustProductStock,
       removeProduct,
       completePosCheckout,
@@ -1607,12 +1883,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       adjustProductStock,
       advanceRestockOrder,
       authReady,
+      bulkUpdateProducts,
       capabilities,
       cloudSynced,
       completePosCheckout,
+      connectFacebookCloud,
       connectGoogleCloud,
       disconnectGoogleCloud,
       expenses,
+      loadBusinessPresets,
       openSubscriptionModalSignal,
       placeRestockOrder,
       products,

@@ -6,7 +6,6 @@ import {
   CreditCard,
   LogOut,
   ShieldCheck,
-  Store,
   Trash2,
   UserPlus,
   Users,
@@ -20,6 +19,12 @@ import {
 import { useStore } from '../context/StoreContext';
 import {
   BillingCycleMonths,
+  BIR_TAX_REGIMES,
+  BirTaxRegime,
+  BUSINESS_TYPE_GROUPS,
+  BusinessType,
+  BusinessTypeGroup,
+  getBusinessCategoryLabel,
   StaffRole,
   SubscriptionMethod,
   SubscriptionPlanId,
@@ -41,8 +46,10 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
     staff,
     subscriptionPayments,
     connectGoogleCloud,
+    connectFacebookCloud,
     disconnectGoogleCloud,
     updateStoreProfile,
+    loadBusinessPresets,
     subscribeToPlan,
     addStaffMember,
     toggleStaffActive,
@@ -51,6 +58,14 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
 
   const [storeName, setStoreName] = useState(profile.storeName);
   const [ownerName, setOwnerName] = useState(profile.ownerName);
+  const [businessType, setBusinessType] = useState<BusinessType>(
+    profile.businessType || 'Sari-Sari Store'
+  );
+  const [selectedStoreGroup, setSelectedStoreGroup] = useState<'all' | BusinessTypeGroup['id']>('all');
+  const [tin, setTin] = useState(profile.tin || '');
+  const [birTaxRegime, setBirTaxRegime] = useState<BirTaxRegime>(
+    profile.birTaxRegime || 'Non-VAT (3% Percentage Tax)'
+  );
   const [gcashNumber, setGcashNumber] = useState(profile.gcashNumber);
   const [mayaNumber, setMayaNumber] = useState(profile.mayaNumber);
   const [barangay, setBarangay] = useState(profile.barangay);
@@ -70,6 +85,10 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
     if (open) {
       setStoreName(profile.storeName);
       setOwnerName(profile.ownerName);
+      setBusinessType(profile.businessType || 'Sari-Sari Store');
+      setSelectedStoreGroup('all');
+      setTin(profile.tin || '');
+      setBirTaxRegime(profile.birTaxRegime || 'Non-VAT (3% Percentage Tax)');
       setGcashNumber(profile.gcashNumber);
       setMayaNumber(profile.mayaNumber);
       setBarangay(profile.barangay);
@@ -79,6 +98,9 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
     open,
     profile.storeName,
     profile.ownerName,
+    profile.businessType,
+    profile.tin,
+    profile.birTaxRegime,
     profile.gcashNumber,
     profile.mayaNumber,
     profile.barangay,
@@ -99,6 +121,9 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
       await updateStoreProfile({
         storeName,
         ownerName,
+        businessType,
+        tin,
+        birTaxRegime,
         gcashNumber,
         mayaNumber,
         barangay,
@@ -130,8 +155,12 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Store className="w-5 h-5 text-emerald-600" />
+          <div className="flex items-center gap-3">
+            <img
+              src="/pwa-192x192.png"
+              alt="SariSnap"
+              className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-xs"
+            />
             <div>
               <h2 className="text-base font-bold text-slate-900">
                 Aking Tindahan, Staff at Subscription
@@ -170,16 +199,23 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-4">
                 <p className="text-xs sm:text-sm font-semibold text-white">
-                  Gumagana offline · Pwedeng i-install sa Android phone at Google Play Store
+                  Para sa Sari-Sari, Mini Grocery, Restaurant, Pharmacy, RTW, Ukay-Ukay, Flower Shop, Palengke at iba pa
                 </p>
               </div>
             </div>
             <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-slate-900">I-download ang SariSnap App</p>
-                <p className="text-xs text-slate-500">
-                  Play Store Package: <span className="font-mono">ph.sarisnap.tindahan</span> · Offline Ready
-                </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/pwa-192x192.png"
+                  alt="SariSnap app icon"
+                  className="w-12 h-12 rounded-2xl object-cover shrink-0 shadow-xs"
+                />
+                <div>
+                  <p className="text-sm font-bold text-slate-900">I-download ang SariSnap App</p>
+                  <p className="text-xs text-slate-500">
+                    Play Store Package: <span className="font-mono">ph.sarisnap.tindahan</span> · Offline Ready
+                  </p>
+                </div>
               </div>
               <PWAInstallButton />
             </div>
@@ -442,58 +478,96 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
             )}
           </div>
 
-          {/* Cloud Backup / Google Sync */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              {user ? (
-                <Cloud className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <CloudOff className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
-              )}
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  {user ? 'Nakakonekta sa Cloud Backup' : 'Offline Storage Mode'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {user
-                    ? `${user.email} · ${cloudSynced ? 'Naka-sync sa Firebase' : 'Nagsi-sync...'}`
-                    : 'Naka-save sa phone ang data. Mag-sign in gamit ang Google para may backup.'}
-                </p>
+          {/* Cloud Backup / Google & Facebook Sign Up */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                {user ? (
+                  <Cloud className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <CloudOff className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {user ? 'Nakakonekta sa Cloud Account' : 'Mag-sign up o Mag-sign in para sa Cloud Backup'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {user
+                      ? `${user.displayName || user.email || 'Store Owner'} · ${
+                          user.providerData?.[0]?.providerId === 'facebook.com' ? 'Facebook' : 'Google'
+                        } · ${cloudSynced ? 'Naka-sync sa Firebase' : 'Nagsi-sync...'}`
+                      : 'Naka-save sa phone ang data. Mag-sign up gamit ang Google o Facebook para hindi mawala ang rekord.'}
+                  </p>
+                </div>
               </div>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => void disconnectGoogleCloud()}
+                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Mag-sign out</span>
+                </button>
+              )}
             </div>
 
-            {user ? (
-              <button
-                type="button"
-                onClick={() => void disconnectGoogleCloud()}
-                className="min-h-[44px] px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 shrink-0"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Mag-sign out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void connectGoogleCloud()}
-                className="min-h-[44px] px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 inline-flex items-center gap-1.5 shrink-0"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>I-sync gamit ang Google</span>
-              </button>
+            {!user && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void connectGoogleCloud()}
+                  className="min-h-[46px] px-4 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-bold hover:bg-slate-50 inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Magpatuloy gamit ang Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void connectFacebookCloud()}
+                  className="min-h-[46px] px-4 rounded-xl bg-[#1877F2] text-white text-xs font-bold hover:bg-[#166FE5] inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <svg
+                    className="w-4 h-4 fill-current shrink-0"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                  </svg>
+                  <span>Magpatuloy gamit ang Facebook</span>
+                </button>
+              </div>
             )}
           </div>
 
-          {/* Store Profile Settings */}
+          {/* Store & BIR Business Profile Settings */}
           <form
             onSubmit={(e) => void handleSaveProfile(e)}
             className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
           >
-            <h3 className="text-sm font-bold text-slate-900">Detalye ng Tindahan at E-Wallet</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Detalye ng Negosyo, BIR Info at E-Wallet
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ginagamit ito sa mga resibo at BIR Tax Sales Reports
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadBusinessPresets(businessType)}
+                className="min-h-[36px] px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+              >
+                + Magdagdag ng Sample Items ({businessType})
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Pangalan ng Tindahan
+                  Pangalan ng Tindahan / Negosyo
                 </label>
                 <input
                   required
@@ -502,9 +576,69 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
                   className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
                 />
               </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Pangalan ng May-ari
+                  Kategorya ng Tindahan
+                </label>
+                <select
+                  value={selectedStoreGroup}
+                  onChange={(e) => {
+                    const nextGroup = e.target.value as 'all' | BusinessTypeGroup['id'];
+                    setSelectedStoreGroup(nextGroup);
+                    if (nextGroup !== 'all') {
+                      const foundGroup = BUSINESS_TYPE_GROUPS.find((g) => g.id === nextGroup);
+                      if (foundGroup && !foundGroup.options.includes(businessType)) {
+                        setBusinessType(foundGroup.options[0]);
+                      }
+                    }
+                  }}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                >
+                  <option value="all">Lahat ng Kategorya</option>
+                  {BUSINESS_TYPE_GROUPS.map((group, idx) => (
+                    <option key={group.id} value={group.id}>
+                      {idx + 1}. {group.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Uri ng Negosyo ({getBusinessCategoryLabel(businessType)})
+                </label>
+                <select
+                  value={businessType}
+                  onChange={(e) => setBusinessType(e.target.value as BusinessType)}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                >
+                  {selectedStoreGroup === 'all'
+                    ? BUSINESS_TYPE_GROUPS.map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.options.map((type) => (
+                            <option key={type} value={type}>
+                              {type}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))
+                    : BUSINESS_TYPE_GROUPS.filter((g) => g.id === selectedStoreGroup).flatMap(
+                        (group) =>
+                          group.options.map((type) => (
+                            <option key={type} value={type}>
+                              {type}
+                            </option>
+                          ))
+                      )}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Pangalan ng May-ari / Taxpayer
                 </label>
                 <input
                   required
@@ -512,6 +646,47 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
                   onChange={(e) => setOwnerName(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Barangay / Address ng Negosyo
+                </label>
+                <input
+                  value={barangay}
+                  onChange={(e) => setBarangay(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  BIR TIN (Opsyonal)
+                </label>
+                <input
+                  value={tin}
+                  onChange={(e) => setTin(e.target.value)}
+                  placeholder="hal. 123-456-789-000"
+                  maxLength={30}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  BIR Tax Classification
+                </label>
+                <select
+                  value={birTaxRegime}
+                  onChange={(e) => setBirTaxRegime(e.target.value as BirTaxRegime)}
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                >
+                  {BIR_TAX_REGIMES.map((regime) => (
+                    <option key={regime} value={regime}>
+                      {regime}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -538,23 +713,12 @@ export const TindahanModal: React.FC<TindahanModalProps> = ({ open, onClose }) =
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Barangay / Lungsod
-              </label>
-              <input
-                value={barangay}
-                onChange={(e) => setBarangay(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm"
-              />
-            </div>
-
             <button
               type="submit"
               disabled={saving}
               className="w-full min-h-[44px] rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors"
             >
-              {saving ? 'Sine-save...' : 'I-save ang Detalye ng Tindahan'}
+              {saving ? 'Sine-save...' : 'I-save ang Detalye ng Negosyo'}
             </button>
           </form>
         </div>

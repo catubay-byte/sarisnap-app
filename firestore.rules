@@ -16,7 +16,10 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'facebook.com'
+      );
     }
 
     function isValidId(id) {
@@ -41,13 +44,21 @@ service cloud.firestore {
         'subscriptionPaymentMethod', 'nextBillingDate', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'ownerId', 'storeName', 'ownerName', 'gcashNumber', 'mayaNumber',
-        'barangay', 'subscriptionStatus', 'subscriptionPlan', 'monthlyFee',
-        'subscriptionPaymentMethod', 'nextBillingDate', 'createdAt', 'updatedAt'
+        'ownerId', 'storeName', 'ownerName', 'businessType', 'tin', 'birTaxRegime',
+        'gcashNumber', 'mayaNumber', 'barangay', 'subscriptionStatus', 'subscriptionPlan',
+        'monthlyFee', 'subscriptionPaymentMethod', 'nextBillingDate', 'createdAt', 'updatedAt'
       ])
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == storeId
       && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80
       && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+      && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 50))
+      && (!('tin' in data) || (data.tin is string && data.tin.size() <= 30))
+      && (!('birTaxRegime' in data) || data.birTaxRegime in [
+        'Non-VAT (3% Percentage Tax)',
+        'Non-VAT (8% Income Tax)',
+        'VAT Registered (12%)',
+        'BMBE / Exempt'
+      ])
       && data.gcashNumber is string && data.gcashNumber.size() <= 20
       && data.mayaNumber is string && data.mayaNumber.size() <= 20
       && data.barangay is string && data.barangay.size() <= 100
@@ -76,7 +87,12 @@ service cloud.firestore {
       ])
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
       && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-      && data.category in ['Inumin', 'De-lata', 'Noodles at Kape', 'Chichirya', 'Pansarili', 'Iba pa']
+      && data.category in [
+        'Inumin', 'Lutong Ulam at BBQ', 'Tinapay at Pastry', 'Karne at Isda',
+        'Prutas at Gulay', 'Tuyo at Daing', 'De-lata', 'Noodles at Kape',
+        'Chichirya', 'Damit at Ukay-Ukay', 'Gadget at Accessories', 'Bulaklak at Regalo',
+        'Gamot at Kalusugan', 'Gamit sa Eskwela', 'Hardware at Gamit', 'Pansarili', 'Iba pa'
+      ]
       && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
       && data.price is number && data.price >= 0 && data.price <= 100000
       && data.cost is number && data.cost >= 0 && data.cost <= 100000
@@ -110,11 +126,11 @@ service cloud.firestore {
     function isValidUtangEntry(data) {
       return data.keys().hasAll([
         'ownerId', 'sukiId', 'sukiName', 'entryType', 'amount',
-        'paymentMethod', 'note', 'createdAt'
+        'paymentMethod', 'note', 'expectedPayDate', 'signatureDataUrl', 'createdAt'
       ])
       && data.keys().hasOnly([
         'ownerId', 'sukiId', 'sukiName', 'entryType', 'amount',
-        'paymentMethod', 'note', 'createdAt'
+        'paymentMethod', 'note', 'expectedPayDate', 'signatureDataUrl', 'createdAt'
       ])
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
       && data.sukiId is string && isValidId(data.sukiId)
@@ -123,6 +139,8 @@ service cloud.firestore {
       && data.amount is number && data.amount > 0 && data.amount <= 500000
       && data.paymentMethod in ['cash', 'gcash', 'maya', 'none']
       && data.note is string && data.note.size() <= 200
+      && data.expectedPayDate is string && data.expectedPayDate.size() <= 30
+      && data.signatureDataUrl is string && data.signatureDataUrl.size() <= 35000
       && data.createdAt is timestamp;
     }
 
@@ -159,7 +177,10 @@ service cloud.firestore {
       ])
       && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
       && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-      && data.category in ['Kuryente at Tubig', 'Renta', 'Pamasahe', 'Paninda', 'Iba pa']
+      && data.category in [
+        'Kuryente at Tubig', 'Renta', 'Pamasahe', 'Paninda',
+        'Sahod ng Tauhan', 'Gas, Uling at Sangkap', 'Iba pa'
+      ]
       && data.amount is number && data.amount > 0 && data.amount <= 500000
       && data.paymentMethod in ['cash', 'gcash', 'maya']
       && data.note is string && data.note.size() <= 200
@@ -245,7 +266,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'storeName', 'ownerName', 'gcashNumber', 'mayaNumber', 'barangay', 'updatedAt'
+            'storeName', 'ownerName', 'businessType', 'tin', 'birTaxRegime',
+            'gcashNumber', 'mayaNumber', 'barangay', 'updatedAt'
           ]) ||
           incoming().diff(existing()).affectedKeys().hasOnly([
             'subscriptionStatus', 'subscriptionPlan', 'monthlyFee',

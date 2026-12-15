@@ -8,6 +8,12 @@
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "storeName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "businessType": { "type": "string", "maxLength": 50 },
+        "tin": { "type": "string", "maxLength": 30 },
+        "birTaxRegime": {
+          "type": "string",
+          "enum": ["Non-VAT (3% Percentage Tax)", "Non-VAT (8% Income Tax)", "VAT Registered (12%)", "BMBE / Exempt"]
+        },
         "gcashNumber": { "type": "string", "maxLength": 20 },
         "mayaNumber": { "type": "string", "maxLength": 20 },
         "barangay": { "type": "string", "maxLength": 100 },
@@ -42,7 +48,15 @@
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "category": { "type": "string", "enum": ["Inumin", "De-lata", "Noodles at Kape", "Chichirya", "Pansarili", "Iba pa"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Inumin", "Lutong Ulam at BBQ", "Tinapay at Pastry", "Karne at Isda",
+            "Prutas at Gulay", "Tuyo at Daing", "De-lata", "Noodles at Kape",
+            "Chichirya", "Damit at Ukay-Ukay", "Gadget at Accessories", "Bulaklak at Regalo",
+            "Gamot at Kalusugan", "Gamit sa Eskwela", "Hardware at Gamit", "Pansarili", "Iba pa"
+          ]
+        },
         "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
         "price": { "type": "number" },
         "cost": { "type": "number" },
@@ -95,7 +109,7 @@
     },
     "UtangEntry": {
       "title": "UtangEntry",
-      "description": "Individual credit (utang) or payment (bayad) ledger entry for a suki customer.",
+      "description": "Individual credit (utang) or payment (bayad) ledger entry for a suki customer with expected payment date and borrower signature.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -105,6 +119,8 @@
         "amount": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["cash", "gcash", "maya", "none"] },
         "note": { "type": "string", "maxLength": 200 },
+        "expectedPayDate": { "type": "string", "maxLength": 30 },
+        "signatureDataUrl": { "type": "string", "maxLength": 35000 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -115,6 +131,8 @@
         "amount",
         "paymentMethod",
         "note",
+        "expectedPayDate",
+        "signatureDataUrl",
         "createdAt"
       ]
     },
@@ -156,7 +174,13 @@
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "category": { "type": "string", "enum": ["Kuryente at Tubig", "Renta", "Pamasahe", "Paninda", "Iba pa"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Kuryente at Tubig", "Renta", "Pamasahe", "Paninda",
+            "Sahod ng Tauhan", "Gas, Uling at Sangkap", "Iba pa"
+          ]
+        },
         "amount": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["cash", "gcash", "maya"] },
         "note": { "type": "string", "maxLength": 200 },

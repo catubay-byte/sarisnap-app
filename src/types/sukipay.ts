@@ -1,18 +1,149 @@
 export type ProductCategory =
   | 'Inumin'
+  | 'Lutong Ulam at BBQ'
+  | 'Tinapay at Pastry'
+  | 'Karne at Isda'
   | 'De-lata'
   | 'Noodles at Kape'
   | 'Chichirya'
+  | 'Prutas at Gulay'
+  | 'Tuyo at Daing'
+  | 'Damit at Ukay-Ukay'
+  | 'Gadget at Accessories'
+  | 'Bulaklak at Regalo'
+  | 'Gamot at Kalusugan'
+  | 'Gamit sa Eskwela'
+  | 'Hardware at Gamit'
   | 'Pansarili'
   | 'Iba pa';
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   'Inumin',
+  'Lutong Ulam at BBQ',
+  'Tinapay at Pastry',
+  'Karne at Isda',
+  'Prutas at Gulay',
+  'Tuyo at Daing',
   'De-lata',
   'Noodles at Kape',
   'Chichirya',
+  'Damit at Ukay-Ukay',
+  'Gadget at Accessories',
+  'Bulaklak at Regalo',
+  'Gamot at Kalusugan',
+  'Gamit sa Eskwela',
+  'Hardware at Gamit',
   'Pansarili',
   'Iba pa',
+];
+
+export type BusinessType =
+  | 'Sari-Sari Store'
+  | 'Mini Grocery'
+  | 'Bakery / Panaderya'
+  | 'Barbeque / Ihaw-Ihaw'
+  | 'Restaurant / Kainan'
+  | 'Carenderia / Turo-Turo'
+  | 'Coffee Shop / Milk Tea'
+  | 'Bookshop / School Supplies'
+  | 'Baratilyo / General Merchandise'
+  | 'Pharmacy / Botika'
+  | 'Meat Shop / Karnehan'
+  | 'Fish Vendor / Isdaan'
+  | 'Dried Fish Vendor / Tuyo at Daing'
+  | 'Fruits and Vegetables Stand'
+  | 'RTW / Clothing Store'
+  | 'Ukay-Ukay'
+  | 'Cellphone Accessories'
+  | 'Flower Shop'
+  | 'Hardware / Construction'
+  | 'Canteen / Food Stall'
+  | 'Iba pang Negosyo';
+
+export interface BusinessTypeGroup {
+  id: 'retail' | 'food' | 'fresh' | 'apparel_lifestyle' | 'pharmacy' | 'hardware_other';
+  label: string;
+  options: BusinessType[];
+}
+
+export const BUSINESS_TYPE_GROUPS: BusinessTypeGroup[] = [
+  {
+    id: 'retail',
+    label: 'Tindahan at Grocery',
+    options: [
+      'Sari-Sari Store',
+      'Mini Grocery',
+      'Bookshop / School Supplies',
+      'Baratilyo / General Merchandise',
+    ],
+  },
+  {
+    id: 'food',
+    label: 'Pagkain at Restaurant',
+    options: [
+      'Restaurant / Kainan',
+      'Carenderia / Turo-Turo',
+      'Bakery / Panaderya',
+      'Barbeque / Ihaw-Ihaw',
+      'Coffee Shop / Milk Tea',
+      'Canteen / Food Stall',
+    ],
+  },
+  {
+    id: 'fresh',
+    label: 'Palengke at Fresh Goods',
+    options: [
+      'Meat Shop / Karnehan',
+      'Fish Vendor / Isdaan',
+      'Dried Fish Vendor / Tuyo at Daing',
+      'Fruits and Vegetables Stand',
+    ],
+  },
+  {
+    id: 'apparel_lifestyle',
+    label: 'Damit, Gadgets at Bulaklak',
+    options: [
+      'RTW / Clothing Store',
+      'Ukay-Ukay',
+      'Cellphone Accessories',
+      'Flower Shop',
+    ],
+  },
+  {
+    id: 'pharmacy',
+    label: 'Botika at Kalusugan (Pharmacy)',
+    options: ['Pharmacy / Botika'],
+  },
+  {
+    id: 'hardware_other',
+    label: 'Hardware at Iba pa',
+    options: ['Hardware / Construction', 'Iba pang Negosyo'],
+  },
+];
+
+export const BUSINESS_TYPES: BusinessType[] = BUSINESS_TYPE_GROUPS.flatMap(
+  (group) => group.options
+);
+
+export function getBusinessCategoryLabel(type?: BusinessType): string {
+  const target = type || 'Sari-Sari Store';
+  return (
+    BUSINESS_TYPE_GROUPS.find((group) => group.options.includes(target))?.label ||
+    'Tindahan at Grocery'
+  );
+}
+
+export type BirTaxRegime =
+  | 'Non-VAT (3% Percentage Tax)'
+  | 'Non-VAT (8% Income Tax)'
+  | 'VAT Registered (12%)'
+  | 'BMBE / Exempt';
+
+export const BIR_TAX_REGIMES: BirTaxRegime[] = [
+  'Non-VAT (3% Percentage Tax)',
+  'Non-VAT (8% Income Tax)',
+  'VAT Registered (12%)',
+  'BMBE / Exempt',
 ];
 
 export type PaymentMethod = 'cash' | 'gcash' | 'maya' | 'utang';
@@ -27,6 +158,8 @@ export type ExpenseCategory =
   | 'Renta'
   | 'Pamasahe'
   | 'Paninda'
+  | 'Sahod ng Tauhan'
+  | 'Gas, Uling at Sangkap'
   | 'Iba pa';
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -34,6 +167,8 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'Renta',
   'Pamasahe',
   'Paninda',
+  'Sahod ng Tauhan',
+  'Gas, Uling at Sangkap',
   'Iba pa',
 ];
 
@@ -59,6 +194,8 @@ export interface PlanCapabilities {
   hasFullInventory: boolean;
   hasExpenses: boolean;
   hasUtang: boolean;
+  hasDueDateNotifications: boolean;
+  hasUtangSignature: boolean;
   hasRestock: boolean;
   hasReports: boolean;
   hasStaffAccounts: boolean;
@@ -70,6 +207,9 @@ export interface StoreProfile {
   ownerId: string;
   storeName: string;
   ownerName: string;
+  businessType?: BusinessType;
+  tin?: string;
+  birTaxRegime?: BirTaxRegime;
   gcashNumber: string;
   mayaNumber: string;
   barangay: string;
@@ -119,6 +259,8 @@ export interface UtangEntry {
   amount: number;
   paymentMethod: 'cash' | 'gcash' | 'maya' | 'none';
   note: string;
+  expectedPayDate?: string;
+  signatureDataUrl?: string;
   createdAtMs: number;
 }
 
